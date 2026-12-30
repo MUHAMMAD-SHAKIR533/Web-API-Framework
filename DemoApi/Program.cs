@@ -1,4 +1,3 @@
-
 using WebApiFramework.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,7 +13,6 @@ app.UseSwaggerUI();
 
 app.UseHttpsRedirection();
 app.UseFramework();
-app.UseAuthorization();
 
 app.MapControllers();
 

@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Threading.RateLimiting;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
@@ -9,20 +10,25 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using WebApiFramework.Configuration;
 using WebApiFramework.Filters;
 using WebApiFramework.Authentication;
+using WebApiFramework.Middleware;
+using WebApiFramework.Models;
 
 namespace WebApiFramework.Extensions;
 
 public static class FrameworkExtensions
 {
+    private const string SectionName = "Framework";
+
     public static IServiceCollection AddFramework(
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.Configure<FrameworkOptions>(
-            configuration.GetSection("Framework"));
+        var section = configuration.GetSection(SectionName);
+        services.Configure<FrameworkOptions>(section);
 
         services.Configure<ApiKeyAuthenticationOptions>(
             configuration.GetSection("Authentication"));
@@ -81,10 +87,23 @@ public static class FrameworkExtensions
             }
         });
 
-        services.Configure<MvcOptions>(options =>
+        var options = section.Get<FrameworkOptions>()
+            ?? new FrameworkOptions();
+
+        if (!options.EnableFramework)
+            return services;
+
+        services.Configure<MvcOptions>(mvcOptions =>
         {
-            options.Filters.Add<ApiResponseFilter>();
+            mvcOptions.Filters.Add<ApiResponseFilter>();
         });
+
+        services.Configure<JsonOptions>(
+            o => o.AllowInputFormatterExceptionMessages = false);
+
+        services.PostConfigure<ApiBehaviorOptions>(
+            o => o.InvalidModelStateResponseFactory =
+                CreateValidationResponse);
 
         return services;
     }
@@ -92,9 +111,42 @@ public static class FrameworkExtensions
     public static WebApplication UseFramework(
         this WebApplication app)
     {
+        var options = app.Services
+            .GetRequiredService<IOptions<FrameworkOptions>>().Value;
+
+        // M3: Global exception handling
+        if (options.EnableFramework)
+            app.UseMiddleware<GlobalExceptionMiddleware>();
+
+        // M7: Rate limiting
         app.UseRateLimiter();
+
+        // M6: Authentication and authorization
         app.UseAuthentication();
+        app.UseAuthorization();
 
         return app;
+    }
+
+    private static IActionResult CreateValidationResponse(
+        ActionContext context)
+    {
+        var errors = context.ModelState
+            .Where(entry => entry.Value?.Errors.Count > 0)
+            .ToDictionary(
+                entry => entry.Key,
+                entry => entry.Value!.Errors
+                    .Select(e => string.IsNullOrEmpty(e.ErrorMessage)
+                        ? "The value is invalid."
+                        : e.ErrorMessage)
+                    .ToArray());
+
+        return new BadRequestObjectResult(new ApiErrorResponse
+        {
+            ErrorCode = "VALIDATION_ERROR",
+            Message = "One or more validation errors occurred.",
+            CorrelationId = context.HttpContext.TraceIdentifier,
+            Errors = errors
+        });
     }
 }
