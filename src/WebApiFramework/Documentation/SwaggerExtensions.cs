@@ -1,7 +1,7 @@
+
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi.Models;
-using WebApiFramework.Configuration;
 using WebApiFramework.Models;
 
 namespace WebApiFramework.Documentation;
@@ -10,9 +10,10 @@ public static class SwaggerExtensions
 {
     public static IServiceCollection AddFrameworkSwagger(
         this IServiceCollection services,
-        FrameworkOptions options)
+        string apiKeyHeaderName = "X-API-Key")
     {
         services.AddEndpointsApiExplorer();
+
         services.AddSwaggerGen(c =>
         {
             c.SwaggerDoc("v1", new OpenApiInfo
@@ -23,8 +24,8 @@ public static class SwaggerExtensions
 
             c.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
             {
-                Description = $"API Key authentication via '{options.ApiKeyHeaderName}' header.",
-                Name = options.ApiKeyHeaderName,
+                Description = $"API Key authentication via '{apiKeyHeaderName}' header.",
+                Name = apiKeyHeaderName,
                 In = ParameterLocation.Header,
                 Type = SecuritySchemeType.ApiKey
             });
@@ -61,9 +62,12 @@ public static class SwaggerExtensions
     public static WebApplication UseFrameworkSwagger(this WebApplication app)
     {
         app.UseSwagger();
+
         app.UseSwaggerUI(c =>
         {
-            c.SwaggerEndpoint("/swagger/v1/swagger.json", "WebApiFramework API v1");
+            c.SwaggerEndpoint(
+                "/swagger/v1/swagger.json",
+                "WebApiFramework API v1");
         });
 
         return app;

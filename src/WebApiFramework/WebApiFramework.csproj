@@ -1,4 +1,5 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+﻿
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
@@ -9,8 +10,9 @@
     <PackageId>DI322.WebApiFramework</PackageId>
     <Version>1.0.0</Version>
     <Authors>Muhammad Ahmad</Authors>
-    <Description>Shared Web API framework with M3/M6/M7/M8/M9 middleware, auth, rate limiting, observability, and Swagger.</Description>
+    <Description>Reusable ASP.NET Core Web API framework providing response handling, error handling, validation, query features, authentication, rate limiting, observability and Swagger documentation.</Description>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <IsPackable>true</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
