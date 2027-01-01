@@ -3,19 +3,21 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.RateLimiting;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using WebApiFramework.Configuration;
-using WebApiFramework.Filters;
 using WebApiFramework.Authentication;
+using WebApiFramework.Configuration;
+using WebApiFramework.Documentation;
+using WebApiFramework.Filters;
 using WebApiFramework.Middleware;
 using WebApiFramework.Models;
+using WebApiFramework.Observability;
 
 namespace WebApiFramework.Extensions;
 
@@ -30,11 +32,11 @@ public static class FrameworkExtensions
         var section = configuration.GetSection(SectionName);
         services.Configure<FrameworkOptions>(section);
 
-        services.Configure<ApiKeyAuthenticationOptions>(
-            configuration.GetSection("Authentication"));
+        var authSection = configuration.GetSection("Authentication");
+        services.Configure<ApiKeyAuthenticationOptions>(authSection);
 
-        services.Configure<RateLimitOptions>(
-            configuration.GetSection("RateLimiting"));
+        var rateLimitSection = configuration.GetSection("RateLimiting");
+        services.Configure<RateLimitOptions>(rateLimitSection);
 
         services.AddAuthentication("ApiKey")
             .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(
@@ -42,9 +44,8 @@ public static class FrameworkExtensions
 
         services.AddAuthorization();
 
-        var rateLimit = configuration
-            .GetSection("RateLimiting")
-            .Get<RateLimitOptions>() ?? new RateLimitOptions();
+        var rateLimit = rateLimitSection.Get<RateLimitOptions>()
+            ?? new RateLimitOptions();
 
         services.AddRateLimiter(options =>
         {
@@ -93,6 +94,12 @@ public static class FrameworkExtensions
         if (!options.EnableFramework)
             return services;
 
+        // M8: Observability (logging + health checks)
+        services.AddFrameworkObservability();
+
+        // M9: Swagger (aligned with Authentication header config)
+        services.AddFrameworkSwagger(configuration);
+
         services.Configure<MvcOptions>(mvcOptions =>
         {
             mvcOptions.Filters.Add<ApiResponseFilter>();
@@ -114,16 +121,19 @@ public static class FrameworkExtensions
         var options = app.Services
             .GetRequiredService<IOptions<FrameworkOptions>>().Value;
 
-        // M3: Global exception handling
-        if (options.EnableFramework)
-            app.UseMiddleware<GlobalExceptionMiddleware>();
+        if (!options.EnableFramework)
+            return app;
 
-        // M7: Rate limiting
+        app.UseMiddleware<GlobalExceptionMiddleware>();
+
+        app.UseFrameworkObservability();
+
         app.UseRateLimiter();
 
-        // M6: Authentication and authorization
         app.UseAuthentication();
         app.UseAuthorization();
+
+        app.UseFrameworkSwagger();
 
         return app;
     }

@@ -6,11 +6,12 @@ namespace WebApiFramework.Observability;
 
 public sealed class RequestLoggingMiddleware
 {
-    public const string CorrelationIdHeader = "X-Correlation-Id";
     private readonly RequestDelegate _next;
     private readonly ILogger<RequestLoggingMiddleware> _logger;
 
-    public RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggingMiddleware> logger)
+    public RequestLoggingMiddleware(
+        RequestDelegate next,
+        ILogger<RequestLoggingMiddleware> logger)
     {
         _next = next;
         _logger = logger;
@@ -18,18 +19,9 @@ public sealed class RequestLoggingMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
-        var correlationId = context.Request.Headers.TryGetValue(CorrelationIdHeader, out var headerVal)
-            && !string.IsNullOrWhiteSpace(headerVal)
-            ? headerVal.ToString()
-            : context.TraceIdentifier;
-
-        context.Response.Headers[CorrelationIdHeader] = correlationId;
-
         var stopwatch = Stopwatch.StartNew();
-        using var scope = _logger.BeginScope(new Dictionary<string, object>
-        {
-            ["CorrelationId"] = correlationId
-        });
+        var method = context.Request.Method;
+        var path = context.Request.Path;
 
         try
         {
@@ -39,12 +31,11 @@ public sealed class RequestLoggingMiddleware
         {
             stopwatch.Stop();
             _logger.LogInformation(
-                "HTTP {Method} {Path} responded {StatusCode} in {ElapsedMs}ms (CorrelationId: {CorrelationId})",
-                context.Request.Method,
-                context.Request.Path.Value,
+                "HTTP {Method} {Path} responded {StatusCode} in {ElapsedMs} ms",
+                method,
+                path,
                 context.Response.StatusCode,
-                stopwatch.ElapsedMilliseconds,
-                correlationId);
+                stopwatch.ElapsedMilliseconds);
         }
     }
 }
