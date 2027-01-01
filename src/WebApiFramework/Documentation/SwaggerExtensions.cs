@@ -16,12 +16,14 @@ public static class SwaggerExtensions
 
         services.AddSwaggerGen(c =>
         {
+            // API information
             c.SwaggerDoc("v1", new OpenApiInfo
             {
                 Title = "WebApiFramework API",
                 Version = "v1"
             });
 
+            // API Key authentication
             c.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
             {
                 Description = $"API Key authentication via '{apiKeyHeaderName}' header.",
@@ -45,13 +47,41 @@ public static class SwaggerExtensions
                 }
             });
 
+            // Correct standard error response schema
             c.MapType<ApiErrorResponse>(() => new OpenApiSchema
             {
                 Type = "object",
                 Properties = new Dictionary<string, OpenApiSchema>
                 {
-                    ["message"] = new() { Type = "string" },
-                    ["statusCode"] = new() { Type = "integer", Format = "int32" }
+                    ["success"] = new()
+                    {
+                        Type = "boolean"
+                    },
+                    ["errorCode"] = new()
+                    {
+                        Type = "string"
+                    },
+                    ["message"] = new()
+                    {
+                        Type = "string"
+                    },
+                    ["correlationId"] = new()
+                    {
+                        Type = "string"
+                    },
+                    ["errors"] = new()
+                    {
+                        Type = "object",
+                        Nullable = true,
+                        AdditionalProperties = new OpenApiSchema
+                        {
+                            Type = "array",
+                            Items = new OpenApiSchema
+                            {
+                                Type = "string"
+                            }
+                        }
+                    }
                 }
             });
         });
@@ -59,7 +89,8 @@ public static class SwaggerExtensions
         return services;
     }
 
-    public static WebApplication UseFrameworkSwagger(this WebApplication app)
+    public static WebApplication UseFrameworkSwagger(
+        this WebApplication app)
     {
         app.UseSwagger();
 
