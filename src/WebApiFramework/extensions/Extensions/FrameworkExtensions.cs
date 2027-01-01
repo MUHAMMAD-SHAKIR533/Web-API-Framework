@@ -1,3 +1,4 @@
+
 using System;
 using System.Globalization;
 using System.Linq;
@@ -98,7 +99,11 @@ public static class FrameworkExtensions
         services.AddFrameworkObservability();
 
         // M9: Swagger (aligned with Authentication header config)
-        services.AddFrameworkSwagger(configuration);
+        var authenticationOptions =
+            authSection.Get<ApiKeyAuthenticationOptions>()
+            ?? new ApiKeyAuthenticationOptions();
+
+        services.AddFrameworkSwagger(authenticationOptions.HeaderName);
 
         services.Configure<MvcOptions>(mvcOptions =>
         {
