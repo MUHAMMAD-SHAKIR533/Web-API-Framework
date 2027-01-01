@@ -1,4 +1,4 @@
-# DI-322 Reusable Web API Framework
+﻿# DI-322 Reusable Web API Framework
 
 ## 1. Purpose
 A reusable ASP.NET Core framework that reduces repeated API development work by providing centralized infrastructure and consistent API behaviour.
@@ -112,3 +112,4 @@ These items remain future validation work and are not claimed as completed resul
 
 ## 12. Exit and Adoption
 Applications can stop using the framework by removing its NuGet package, framework registration and middleware activation, then implementing any required infrastructure directly in ASP.NET Core.
+

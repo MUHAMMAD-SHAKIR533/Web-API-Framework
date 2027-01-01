@@ -1,274 +1,203 @@
-# Reusable Web API Framework on ASP.NET Core
+﻿# Reusable Web API Framework on ASP.NET Core
+
+Course: DI-322 Web Technologies
 
 ## 1. Project Overview
 
-The **Reusable Web API Framework** is a modular framework built on ASP.NET Core. Its purpose is to provide reusable services and middleware that simplify the development of secure, maintainable and standardized Web APIs.
+The Reusable Web API Framework is a modular framework built on ASP.NET Core. It provides reusable infrastructure for developing standardized, secure and maintainable Web APIs.
 
-The framework provides a centralized registration and activation mechanism so developers can integrate its functionality into an ASP.NET Core application with minimal configuration.
-
-### Main Objectives
-
-- Provide a reusable architecture for ASP.NET Core Web APIs.
-- Standardize API responses and error handling.
-- Support validation and query operations.
-- Provide configurable authentication and rate limiting.
-- Include request logging and health monitoring.
-- Integrate Swagger/OpenAPI documentation.
-- Distribute the framework as a NuGet package.
+The framework reduces repeated implementation work through centralized registration, middleware and reusable components.
 
 ## 2. Framework Modules
 
-The project is organized around the following ten modules:
-
 | Module | Description |
 |---|---|
-| M1 – Framework Setup | Centralized framework registration and activation. |
-| M2 – Response Envelope | Standardized API response structure. |
-| M3 – Global Error Handling | Centralized exception handling and consistent error responses. |
-| M4 – Validation | Standardized validation error responses. |
-| M5 – Query Features | Pagination, filtering and sorting. |
-| M6 – Authentication | Configurable API key authentication. |
-| M7 – Rate Limiting | Configurable request limits and HTTP 429 responses. |
-| M8 – Observability | Request logging and health checks. |
-| M9 – API Documentation | Automatic Swagger/OpenAPI integration. |
-| M10 – NuGet Packaging | Distribution and consumption of the framework through a NuGet package. |
+| M1 | Centralized framework setup |
+| M2 | Standard response envelope |
+| M3 | Global exception handling |
+| M4 | Field-level validation |
+| M5 | Reusable pagination, filtering and sorting |
+| M6 | API-key authentication |
+| M7 | Configurable rate limiting |
+| M8 | Request logging and health checks |
+| M9 | Swagger/OpenAPI integration |
+| M10 | NuGet packaging |
 
 ## 3. Technology Stack
 
 - C#
 - ASP.NET Core
 - .NET 11
+- Entity Framework Core
+- SQLite
 - NuGet
-- Swagger / OpenAPI
+- Swagger/OpenAPI
 - xUnit
 - Git and GitHub
 
-## 4. Project Architecture
-
-The solution contains three main projects:
+## 4. Solution Structure
 
 ```text
-Web-API-Framework
-│
-├── DemoApi
-│   ├── Controllers
-│   ├── Properties
-│   ├── appsettings.json
-│   ├── Program.cs
-│   └── DemoApi.csproj
-│
-├── src
-│   └── WebApiFramework
-│       ├── Authentication
-│       ├── Configuration
-│       ├── Documentation
-│       ├── Extensions
-│       ├── Filters
-│       ├── Middleware
-│       ├── Models
-│       ├── Observability
-│       └── WebApiFramework.csproj
-│
-├── tests
-│   └── WebApiFramework.Tests
-│
-├── packages
-│   └── DI322.WebApiFramework.1.0.0.nupkg
-│
-└── README.md
+Web-API-Framework/
+|
+|-- DemoApi/
+|   |-- Controllers/
+|   |-- Data/
+|   |-- Extensions/
+|   |-- Models/
+|   |-- Program.cs
+|   |-- appsettings.json
+|
+|-- PlainApi/
+|   |-- Controllers/
+|   |-- Program.cs
+|   |-- appsettings.json
+|
+|-- src/
+|   |-- WebApiFramework/
+|       |-- Authentication/
+|       |-- Configuration/
+|       |-- Documentation/
+|       |-- Extensions/
+|       |-- Filters/
+|       |-- Middleware/
+|       |-- Models/
+|       |-- Observability/
+|       |-- Query/
+|
+|-- tests/
+|   |-- WebApiFramework.Tests/
+|
+|-- docs/
+|-- packages/
+|-- README.md
 ```
 
-### Architecture Flow
+## 5. Project Architecture
 
-1. The Demo API registers the framework using `AddFramework()`.
-2. Framework services and configuration are registered.
-3. The application activates the framework using `UseFramework()`.
-4. Framework middleware processes incoming API requests.
-5. The framework provides standardized responses, security and observability features.
+The project architecture and request-processing pipeline are illustrated below.
 
-## 5. Framework Integration
+### Overall Framework Architecture
 
-The framework is integrated into an ASP.NET Core application through two main extension methods.
+![Reusable Web API Framework Architecture](docs/Architecture.svg)
 
-### Service Registration
+### Request Processing Pipeline
+
+![Framework Request Pipeline](docs/Request-Pipeline.svg)
+
+The solution contains three main applications/projects:
+
+- WebApiFramework: reusable framework distributed as a NuGet package.
+- DemoApi: demonstration application managing Products and Categories using SQLite and Entity Framework Core.
+- PlainApi: standalone ASP.NET Core application used for an initial performance comparison.
+
+### Framework Integration
+
+Service registration:
 
 ```csharp
 builder.Services.AddFramework(builder.Configuration);
 ```
 
-### Middleware Activation
+Middleware activation:
 
 ```csharp
 app.UseFramework();
 ```
 
-### Example Program.cs
+The framework provides response handling, exception handling, validation, query functionality, security and observability.
 
-```csharp
-using WebApiFramework.Extensions;
+## 6. Security
 
-var builder = WebApplication.CreateBuilder(args);
+### API-Key Authentication
 
-builder.Services.AddControllers();
-builder.Services.AddFramework(builder.Configuration);
+The framework supports configurable API-key authentication.
 
-var app = builder.Build();
+- Authentication header: X-API-Key
+- Authentication scheme: ApiKey
+- API keys should be stored securely.
+- Protected endpoints require a valid API key.
 
-app.UseHttpsRedirection();
-
-app.UseFramework();
-
-app.MapControllers();
-
-app.Run();
-```
-
-## 6. Security Features
-
-### M6 – API Key Authentication
-
-The framework supports API key authentication through a configurable HTTP header.
-
-- Default authentication scheme: `ApiKey`
-- Default header name: `X-API-Key`
-- The header name can be configured through the `Authentication` configuration section.
-- The API key must be stored securely and must not be committed to source control.
-- API key comparison uses a constant-time comparison for matching-length keys.
-
-#### Configuration
-
-Example non-secret configuration in `DemoApi/appsettings.json`:
-
-```json
-{
-  "Authentication": {
-    "HeaderName": "X-API-Key"
-  }
-}
-```
-
-For local development, configure the API key using .NET User Secrets:
+Configure the key locally using User Secrets:
 
 ```powershell
-dotnet user-secrets set "Authentication:ApiKey" "<your-api-key>" --project "DemoApi"
+dotnet user-secrets set "Authentication:ApiKey" "<your-api-key>" --project ".\DemoApi"
 ```
 
-Replace the placeholder locally with your own key. Do not commit or share the actual key.
+Never commit real API keys to GitHub.
 
-### M7 – Rate Limiting
+### Rate Limiting
 
-The framework uses a fixed-window rate limiter.
+The framework implements fixed-window rate limiting.
 
-- Requests are partitioned by client IP address.
-- Each IP address receives a separate rate-limit partition.
-- The Demo API configuration allows 5 requests per 60 seconds.
-- The configured queue limit is 0.
-- Requests exceeding the configured limit receive HTTP `429 Too Many Requests`.
-- The `Retry-After` response header is included when retry metadata is available.
-- If the client IP address is unavailable, the implementation uses a shared `unknown` partition.
+Demo configuration:
+- Permit limit: 5 requests.
+- Window: 60 seconds.
+- Queue limit: 0.
+- Excess requests receive HTTP 429.
 
-#### Configuration
+## 7. Observability
 
-```json
-{
-  "RateLimiting": {
-    "EnableRateLimiting": true,
-    "PermitLimit": 5,
-    "WindowInSeconds": 60,
-    "QueueLimit": 0
-  }
-}
-```
-
-These values can be adjusted through application configuration.
-
-## 7. Observability – M8
-
-The framework includes observability functionality:
-
-- HTTP request logging.
-- Request method and path logging.
-- HTTP response status logging.
+The framework provides:
+- HTTP request method and path logging.
+- Response status logging.
 - Request duration logging.
-- Health-check endpoint.
+- Health checks.
 
-The health endpoint is:
+Health endpoint:
 
 ```text
 GET /health
 ```
 
-A healthy application returns a successful health status.
+## 8. Swagger Documentation
 
-## 8. Swagger Documentation – M9
-
-The framework automatically integrates Swagger/OpenAPI documentation.
-
-After running the Demo API, open:
+After starting DemoApi, access:
 
 ```text
 http://localhost:5041/swagger
 ```
 
-The Swagger interface provides API documentation and supports API key authorization configuration.
-
-The OpenAPI JSON document is available at:
+OpenAPI JSON:
 
 ```text
 http://localhost:5041/swagger/v1/swagger.json
 ```
 
-## 9. NuGet Packaging – M10
+## 9. NuGet Packaging
 
-The framework is distributed through a local NuGet package.
-
-### Package Information
+Package information:
 
 | Property | Value |
 |---|---|
 | Package ID | DI322.WebApiFramework |
-| Version | 1.0.0 |
+| Version | 1.0.1 |
 | Target Framework | net11.0 |
-| Package Type | NuGet |
 
-### Generate the Package
-
-From the repository root:
-
-```powershell
-dotnet pack .\src\WebApiFramework\WebApiFramework.csproj -c Release -o .\packages
-```
-
-The generated package is:
+Package file:
 
 ```text
-packages/DI322.WebApiFramework.1.0.0.nupkg
+packages/DI322.WebApiFramework.1.0.1.nupkg
 ```
 
-### Configure the Local NuGet Source
+### Configure the local NuGet source
+
+From the repository root:
 
 ```powershell
 $repo = (Get-Location).Path
 dotnet nuget add source "$repo\packages" --name LocalFrameworkPackages
 ```
 
-### Consume the Package in DemoApi
+If the source already exists, do not add it again.
 
-The Demo API uses a NuGet package reference:
+DemoApi consumes the framework through:
 
 ```xml
-<PackageReference Include="DI322.WebApiFramework" Version="1.0.0" />
+<PackageReference Include="DI322.WebApiFramework" Version="1.0.1" />
 ```
 
-Restore dependencies:
-
-```powershell
-dotnet restore
-```
-
-This allows DemoApi to consume the compiled framework package without a direct project-to-project reference.
-
-**Note:** On another computer, the local NuGet source must be configured to point to the repository's `packages` directory before restoring the Demo API.
+The local packages directory must be available when restoring this project on another machine.
 
 ## 10. Installation and Execution
 
@@ -276,91 +205,111 @@ This allows DemoApi to consume the compiled framework package without a direct p
 
 - .NET 11 SDK
 - Git
-- Visual Studio Code or Visual Studio
 - PowerShell
 
-### Clone the Repository
+### Clone
 
 ```powershell
 git clone https://github.com/MUHAMMAD-SHAKIR533/Web-API-Framework.git
-```
-
-Move into the project directory:
-
-```powershell
 cd Web-API-Framework
 ```
 
-### Configure Local NuGet Source
+### Configure local NuGet source
 
 ```powershell
 $repo = (Get-Location).Path
 dotnet nuget add source "$repo\packages" --name LocalFrameworkPackages
 ```
 
-### Restore Dependencies
+### Restore, build and test
 
 ```powershell
 dotnet restore
-```
-
-### Build the Solution
-
-```powershell
 dotnet build
-```
-
-### Run Tests
-
-```powershell
 dotnet test
 ```
 
-### Run Demo API
+### Run DemoApi
 
 ```powershell
-dotnet run --project .\DemoApi\DemoApi.csproj --urls http://localhost:5041
+dotnet run --project .\DemoApi\DemoApi.csproj --launch-profile http
 ```
 
-### Access the Application
+### Run PlainApi
 
-- Swagger: http://localhost:5041/swagger
-- Health Check: http://localhost:5041/health
+In another terminal:
 
-## 11. Testing
+```powershell
+dotnet run --project .\PlainApi\PlainApi.csproj --launch-profile http
+```
 
-The project includes an automated test project:
+### Access the services
+
+| Service | Address |
+|---|---|
+| DemoApi | http://localhost:5041 |
+| DemoApi Swagger | http://localhost:5041/swagger |
+| DemoApi Health | http://localhost:5041/health |
+| PlainApi | http://localhost:5133 |
+| PlainApi Benchmark | http://localhost:5133/api/Benchmark |
+| DemoApi Benchmark | http://localhost:5041/api/Benchmark |
+
+The SQLite database is created automatically by the DemoApi startup extension when it does not already exist.
+
+## 11. Testing and Performance Evaluation
+
+The automated test project is:
 
 ```text
 tests/WebApiFramework.Tests
 ```
 
-Execute the tests using:
+Run:
 
 ```powershell
 dotnet test
 ```
 
-The test suite includes security and rate-limiting tests covering:
+The latest recorded test run passed all six tests.
 
-- Missing API key authentication.
-- Invalid API key authentication.
-- Valid API key authentication.
-- Rate-limit rejection.
-- Separate rate-limit partitions for different client IP addresses.
-- HTTP 429 integration testing, including the `Retry-After` header.
+An initial local benchmark compared the framework-enabled DemoApi with PlainApi:
 
-## 12. Team Contributions
+| Measurement | Plain API | Framework API |
+|---|---:|---:|
+| Average response time | 1.729 ms | 3.139 ms |
+| Median response time | 1.548 ms | 2.783 ms |
+| Minimum response time | 0.908 ms | 1.727 ms |
+| Maximum response time | 28.182 ms | 36.017 ms |
+| Requests | 500 | 500 |
 
-The project was developed collaboratively, with responsibilities divided among team members for framework setup, middleware, query functionality, security, observability, documentation and packaging.
+Average additional latency was 1.410 ms, approximately 81.55% relative to the plain API.
 
-Individual contributions should be documented in the accompanying team contribution statement.
+This was an initial sequential PowerShell benchmark, not a dedicated concurrent load test. Different response payload sizes and client overhead may affect the results. These figures are indicative rather than a definitive measurement of framework-only overhead.
 
-## 13. Repository
+See `docs/Testing-and-Verification.md` for the verification details.
 
-GitHub Repository:
+## 12. Documentation
+
+Additional project documentation is available in the `docs` directory, including:
+- Project specification.
+- Module feature matrix.
+- API reference.
+- Testing and verification.
+- Team contribution statement.
+
+## 13. Team Contributions
+
+Individual responsibilities are documented in:
+
+```text
+docs/Contribution-Statement.md
+```
+
+## 14. Repository
+
+GitHub:
 
 https://github.com/MUHAMMAD-SHAKIR533/Web-API-Framework
 
-**Project:** Reusable Web API Framework on ASP.NET Core  
-**Course:** Web Technologies (DI-322)
+Project: Reusable Web API Framework on ASP.NET Core.
+
