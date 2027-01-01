@@ -1,3 +1,4 @@
+using WebApiFramework.Query;
 using DemoApi.Data;
 using DemoApi.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -17,21 +18,60 @@ public class CategoriesController : ControllerBase
         _db = db;
     }
 
+    // Reusable pagination, filtering and sorting through framework query engine
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public IActionResult GetAll(
+        int page = 1,
+        int pageSize = 5,
+        string? search = null,
+        string sortBy = "id",
+        string order = "asc")
     {
-        var categories = await _db.Categories
-            .Select(c => new
+        var options = new QueryOptions
+        {
+            Page = page,
+            PageSize = pageSize,
+            SortBy = sortBy,
+            Descending = order.Equals(
+                "desc", StringComparison.OrdinalIgnoreCase)
+        };
+
+        var sorters =
+            new Dictionary<string,
+                Func<IQueryable<Category>, bool, IOrderedQueryable<Category>>>
+            {
+                ["id"] = (q, d) => d
+                    ? q.OrderByDescending(c => c.Id)
+                    : q.OrderBy(c => c.Id),
+
+                ["name"] = (q, d) => d
+                    ? q.OrderByDescending(c => c.Name)
+                    : q.OrderBy(c => c.Name)
+            };
+
+        var result = _db.Categories
+            .AsNoTracking()
+            .ApplyQuery(
+                options,
+                q => q.Where(c =>
+                    string.IsNullOrWhiteSpace(search) ||
+                    c.Name.Contains(search)),
+                sorters);
+
+        return Ok(new
+        {
+            result.Page,
+            result.PageSize,
+            result.TotalRecords,
+            result.TotalPages,
+            Data = result.Data.Select(c => new
             {
                 c.Id,
                 c.Name,
                 ProductCount = c.Products.Count
             })
-            .ToListAsync();
-
-        return Ok(categories);
+        });
     }
-
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
@@ -110,3 +150,4 @@ public class CategoryRequest
     [StringLength(100, MinimumLength = 2)]
     public string Name { get; set; } = string.Empty;
 }
+

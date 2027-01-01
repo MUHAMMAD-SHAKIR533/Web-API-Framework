@@ -1,3 +1,4 @@
+using WebApiFramework.Query;
 using DemoApi.Data;
 using DemoApi.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -19,7 +20,7 @@ public class ProductsController : ControllerBase
 
     // Pagination, filtering and sorting
     [HttpGet]
-    public async Task<IActionResult> GetAll(
+    public IActionResult GetAll(
         int page = 1,
         int pageSize = 5,
         string? search = null,
@@ -27,45 +28,51 @@ public class ProductsController : ControllerBase
         string sortBy = "id",
         string order = "asc")
     {
-        if (page < 1 || pageSize < 1 || pageSize > 100)
-            return BadRequest("Invalid page or pageSize.");
-
-        var query = _db.Products.AsNoTracking().AsQueryable();
-
-        if (!string.IsNullOrWhiteSpace(search))
+        var options = new QueryOptions
         {
-            query = query.Where(p => p.Name.Contains(search));
-        }
-
-        if (categoryId.HasValue)
-        {
-            query = query.Where(p => p.CategoryId == categoryId.Value);
-        }
-
-        bool descending = order.Equals(
-            "desc", StringComparison.OrdinalIgnoreCase);
-
-        query = sortBy.ToLower() switch
-        {
-            "name" => descending
-                ? query.OrderByDescending(p => p.Name)
-                : query.OrderBy(p => p.Name),
-
-            "price" => descending
-                ? query.OrderByDescending(p => p.Price)
-                : query.OrderBy(p => p.Price),
-
-            _ => descending
-                ? query.OrderByDescending(p => p.Id)
-                : query.OrderBy(p => p.Id)
+            Page = page,
+            PageSize = pageSize,
+            SortBy = sortBy,
+            Descending = order.Equals(
+                "desc", StringComparison.OrdinalIgnoreCase)
         };
 
-        int totalRecords = await query.CountAsync();
+        var sorters =
+            new Dictionary<string,
+                Func<IQueryable<Product>, bool, IOrderedQueryable<Product>>>
+            {
+                ["id"] = (q, d) => d
+                    ? q.OrderByDescending(p => p.Id)
+                    : q.OrderBy(p => p.Id),
 
-        var products = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(p => new
+                ["name"] = (q, d) => d
+                    ? q.OrderByDescending(p => p.Name)
+                    : q.OrderBy(p => p.Name),
+
+                ["price"] = (q, d) => d
+                    ? q.OrderByDescending(p => p.Price)
+                    : q.OrderBy(p => p.Price)
+            };
+
+        var result = _db.Products
+            .AsNoTracking()
+            .Include(p => p.Category)
+            .ApplyQuery(
+                options,
+                q => q
+                    .Where(p => string.IsNullOrWhiteSpace(search)
+                        || p.Name.Contains(search))
+                    .Where(p => !categoryId.HasValue
+                        || p.CategoryId == categoryId.Value),
+                sorters);
+
+        return Ok(new
+        {
+            result.Page,
+            result.PageSize,
+            result.TotalRecords,
+            result.TotalPages,
+            Data = result.Data.Select(p => new
             {
                 p.Id,
                 p.Name,
@@ -73,19 +80,8 @@ public class ProductsController : ControllerBase
                 p.CategoryId,
                 CategoryName = p.Category!.Name
             })
-            .ToListAsync();
-
-        return Ok(new
-        {
-            Page = page,
-            PageSize = pageSize,
-            TotalRecords = totalRecords,
-            TotalPages = (int)Math.Ceiling(
-                totalRecords / (double)pageSize),
-            Data = products
         });
     }
-
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
@@ -196,4 +192,5 @@ public class ProductRequest
     [Range(1, int.MaxValue)]
     public int CategoryId { get; set; }
 }
+
 

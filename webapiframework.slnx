@@ -6,4 +6,5 @@
     <Project Path="tests/WebApiFramework.Tests/WebApiFramework.Tests.csproj" />
   </Folder>
   <Project Path="DemoApi/DemoApi.csproj" />
+  <Project Path="PlainApi/PlainApi.csproj" />
 </Solution>
